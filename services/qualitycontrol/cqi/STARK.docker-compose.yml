@@ -1,41 +1,61 @@
-
 services:
 
-    stark-module-qualitycontrol-submodule-cqi-service-cli: 
-        image: stark/stark-module-qualitycontrol-submodule-cqi-service-cli:1.1
+    stark-module-qualitycontrol-submodule-cqi-service-cli:
+        image: ${DOCKER_STARK_SERVICE_IMAGE_REGISTRY}stark-module-qualitycontrol-submodule-cqi-service-cli:${QUALITYCONTROL_MODULE_VERSION}
         build:
             context: ./
             dockerfile: cqi_dockerfile
         container_name: stark-module-qualitycontrol-submodule-cqi-service-cli
         restart: "no"
-        entrypoint: ["/bin/bash"]
+        entrypoint: [ "/bin/bash" ]
         tty: true
         stdin_open: true
         volumes:
-            - /home1/data/STARK/output/repository:/output/repository:rw
-            - /home1/data/STARK/output/depository:/output/depository:rw
-            - /home1/data/STARK/databases:/databases:ro
-            - /home1/data/STARK/services/qualitycontrol/cqi:/services/qualitycontrol/cqi:rw
-            - /home1/data/STARK/config/qualitycontrol/cqi:/config/qualitycontrol/cqi:ro
+            - ${DOCKER_STARK_MAIN_FOLDER}/output/repository:/output/repository:rw
+            - ${DOCKER_STARK_MAIN_FOLDER}/output/depository:/output/depository:rw
+            - ${DOCKER_STARK_MAIN_FOLDER}/databases:/databases:ro
+            - ${DOCKER_STARK_MAIN_FOLDER}/services/qualitycontrol/cqi:/services/qualitycontrol/cqi:rw
+            - ${DOCKER_STARK_MAIN_FOLDER}/config/qualitycontrol/cqi:/config/qualitycontrol/cqi:ro
         networks:
             - stark_stark
 
+    stark-module-qualitycontrol-submodule-cqi-service-setup:
+        image: ${DOCKER_STARK_SERVICE_IMAGE_REGISTRY}stark-module-qualitycontrol-submodule-cqi-service-cli:${QUALITYCONTROL_MODULE_VERSION}
+        # if the config files do not exist in STARK's config folder, copy them from the image to the config folder
+        # this module also requires STARK.docker-compose.yml to be copied to the config folder
+        command: bash -c 'for file in launcher.py cqi.json cqi.conf; do if [ ! -f "/config/listener/$$file" ]; then cp "/app/config/module/$$file" "/config/listener"; fi; done; if [ ! -f /config/STARK.docker-compose.yml ]; then cp /app/STARK.docker-compose.yml /config/; fi'
+        volumes:
+            - ${DOCKER_STARK_MAIN_FOLDER}/config/qualitycontrol/cqi:/config:rw
+            # This volume creates the services/.../listener folder if it does not exist, it is its only purpose here
+            - ${DOCKER_STARK_MAIN_FOLDER}/services/qualitycontrol/cqi/listener:/services/listener:rw
+            - /home1/bin/STARK-modules/STARK-modules/services/qualitycontrol/cqi:/app:ro
+        networks:
+            - ${DOCKER_STARK_MAIN_NETWORK}
+
     stark-module-qualitycontrol-submodule-cqi-service-listener:
-        image: stark/stark-module-common-submodule-listener-service-listener:2.0
+        image: ${DOCKER_STARK_SERVICE_IMAGE_REGISTRY}stark-module-common-submodule-listener-service-listener:${COMMON_LISTENER_VERSION}
         container_name: stark-module-qualitycontrol-submodule-cqi-service-listener
         entrypoint: "python3"
         command: "/app/bin/listener.py --input=/output/repository --json=/config/qualitycontrol/cqi/listener/cqi.json --config=/config/qualitycontrol/cqi/listener/cqi.conf --servicename=CQI --containersfile=/services/qualitycontrol/cqi/listener --nbDaysBack=30 --minDelay=1"
         restart: always
         environment:
             - DOCKER_STARK_MODULE_SUBMODULE_INNER_FOLDER_CONFIG=/config/qualitycontrol/cqi
+            - DOCKER_STARK_SERVICE_IMAGE_REGISTRY=${DOCKER_STARK_SERVICE_IMAGE_REGISTRY}
+            - QUALITYCONTROL_MODULE_VERSION=${QUALITYCONTROL_MODULE_VERSION}
+            - DOCKER_STARK_MAIN_NETWORK=${DOCKER_STARK_MAIN_NETWORK}
+            - DOCKER_STARK_MAIN_FOLDER=${DOCKER_STARK_MAIN_FOLDER}
+            - COMMON_LISTENER_VERSION=${COMMON_LISTENER_VERSION}
+            - DOCKER_STARK_SOCK_MOUNT=${DOCKER_STARK_SOCK_MOUNT}
         volumes:
-            - /home1/data/STARK/output/repository:/output/repository:rw
-            - /home1/data/STARK/output/depository:/output/depository:rw
-            - /home1/data/STARK/databases:/databases:ro
-            - /home1/data/STARK/services/qualitycontrol/cqi:/services/qualitycontrol/cqi:rw
-            - /home1/data/STARK/config/qualitycontrol/cqi:/config/qualitycontrol/cqi:ro
-            - /home1/data/STARK/config/qualitycontrol/cqi/listener/launcher.py:/app/bin/config/launcher.py:ro
-            - /var/run/docker.sock:/var/run/docker.sock
+            - ${DOCKER_STARK_MAIN_FOLDER}/output/repository:/output/repository:rw
+            - ${DOCKER_STARK_MAIN_FOLDER}/output/depository:/output/depository:rw
+            - ${DOCKER_STARK_MAIN_FOLDER}/databases:/databases:ro
+            - ${DOCKER_STARK_MAIN_FOLDER}/services/qualitycontrol/cqi:/services/qualitycontrol/cqi:rw
+            - ${DOCKER_STARK_MAIN_FOLDER}/config/qualitycontrol/cqi:/config/qualitycontrol/cqi:ro
+            - ${DOCKER_STARK_MAIN_FOLDER}/config/qualitycontrol/cqi/listener/launcher.py:/app/bin/config/launcher.py:ro
+            - ${DOCKER_STARK_SOCK_MOUNT}
+        depends_on:
+            - stark-module-qualitycontrol-submodule-cqi-service-setup
         networks:
             - stark_stark
 
